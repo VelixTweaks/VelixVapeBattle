@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Velix // Vape Arena</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root { --glass: rgba(255, 255, 255, 0.05); --border: rgba(255, 255, 255, 0.1); --primary: #00ffcc; }
+        body { background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%); color: white; font-family: 'Segoe UI', sans-serif; display: flex; height: 100vh; margin: 0; overflow: hidden; }
+        
+        /* Auth Screen */
+        #authContainer { position: absolute; top:0; left:0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; z-index: 1000; background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%); backdrop-filter: blur(10px); }
+        .auth-box { background: var(--glass); border: 1px solid var(--border); padding: 40px; border-radius: 20px; width: 350px; text-align: center; }
+        .auth-input { width: 90%; padding: 12px; margin: 10px 0; background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: white; border-radius: 8px; }
+        .auth-btn { width: 100%; padding: 12px; background: var(--primary); border: none; color: black; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+        .auth-toggle { margin-top: 15px; font-size: 0.9rem; cursor: pointer; color: #aaa; text-decoration: underline; }
+
+        /* App Layout */
+        #appContainer { display: none; width: 100%; height: 100%; }
+        .sidebar { width: 250px; padding: 2rem; display: flex; flex-direction: column; gap: 1rem; border-right: 1px solid var(--border); }
+        .nav-item { padding: 15px; background: var(--glass); border-radius: 12px; cursor: pointer; transition: 0.3s; }
+        .nav-item:hover { background: rgba(255,255,255,0.15); }
+        .main { flex: 1; padding: 3rem; overflow-y: auto; }
+        .page { display: none; }
+        
+        /* Profile & Leaderboard Cards */
+        .profile-card { background: var(--glass); border: 1px solid var(--border); padding: 20px; border-radius: 20px; display: flex; align-items: center; gap: 20px; max-width: 500px; margin-bottom: 2rem; }
+        .pfp { width: 80px; height: 80px; border-radius: 50%; background-color: #444; background-size: cover; background-position: center; border: 2px solid var(--primary); }
+        .lb-card { background: var(--glass); border: 1px solid var(--border); padding: 15px; border-radius: 15px; display: flex; align-items: center; gap: 15px; max-width: 500px; margin-bottom: 10px; }
+        .lb-rank { font-size: 2rem; font-weight: bold; color: var(--primary); width: 40px; text-align: center; }
+        
+        /* Arena & Video Layout */
+        .arena-container { position: relative; max-width: 1100px; }
+        .arena { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .video-box { background: var(--glass); border: 1px solid var(--border); border-radius: 20px; padding: 10px; aspect-ratio: 16/9; overflow: hidden; }
+        video { width: 100%; height: 100%; border-radius: 15px; background: #000; object-fit: cover; image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges; }
+        #localVideo { transform: scaleX(-1); }
+        
+        #matchHeader { display: none; text-align: center; font-size: 3.5rem; font-weight: bold; color: #ff3b3b; text-shadow: 0 0 20px rgba(255,59,59,0.5); margin-bottom: 15px; min-height: 70px; }
+        .match-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); display: none; flex-direction: column; align-items: center; justify-content: center; border-radius: 20px; z-index: 10; backdrop-filter: blur(5px); }
+        .vote-box { display: none; text-align: center; }
+        .vote-btn { background: #222; border: 1px solid #555; color: white; padding: 15px 30px; margin: 10px; font-size: 1.2rem; border-radius: 10px; cursor: pointer; transition: 0.2s; }
+        .vote-btn:hover { background: #444; border-color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="authContainer">
+<div id="loginBox" class="auth-box">
+    <h2 style="margin-top:0;">Velix Login</h2>
+    <input type="email" id="loginEmail" class="auth-input" placeholder="Email">
+    <input type="password" id="loginPass" class="auth-input" placeholder="Password">
+    <button id="loginBtn" class="auth-btn">Log In</button>
+    
+    <button id="resetPassBtn" style="background:none; border:none; color:#aaa; font-size:0.8rem; cursor:pointer; margin-top:10px;">Forgot Password? Reset it here.</button>
+    
+    <div class="auth-toggle" onclick="toggleAuth('signup')">Need an account? Sign Up</div>
+    <div id="loginError" style="color:#ff3b3b; margin-top:10px; font-size:0.9rem;"></div>
+</div>
+
+        <div id="signupBox" class="auth-box" style="display: none;">
+            <h2 style="margin-top:0;">Create Velix Account</h2>
+            <input type="text" id="signupUsername" class="auth-input" placeholder="Username">
+            <input type="email" id="signupEmail" class="auth-input" placeholder="Email">
+            <input type="password" id="signupPass" class="auth-input" placeholder="Password">
+            <input type="text" id="signupPfp" class="auth-input" placeholder="PFP Image URL (Optional)">
+            <button id="signupBtn" class="auth-btn">Sign Up</button>
+            <div class="auth-toggle" onclick="toggleAuth('login')">Already have an account? Log In</div>
+            <div id="signupError" style="color:#ff3b3b; margin-top:10px; font-size:0.9rem;"></div>
+        </div>
+    </div>
+
+    <div id="appContainer">
+        <nav class="sidebar">
+            <div class="nav-item" onclick="showPage('homePage')">Home</div>
+            <div class="nav-item" onclick="showPage('battlePage')">Ranked Battle</div>
+            <div class="nav-item" onclick="showPage('leaderboardPage')">Leaderboard</div>
+            <div class="nav-item" onclick="showPage('ranksPage')">Ranks</div>
+            <div class="nav-item" onclick="showPage('rulesPage')">Rules</div>
+            <div class="nav-item" id="logoutBtn" style="color: #ff3b3b; margin-top: auto;">Log Out</div>
+        </nav>
+
+        <main class="main">
+            <div id="homePage" class="page" style="display: block;">
+                <h2>Dashboard</h2>
+                <div class="profile-card">
+                    <div id="myPfp" class="pfp"></div>
+                    <div>
+                        <h3 id="myUsername">Loading...</h3>
+                        <p>Rank: <strong id="myRank" style="color: var(--primary);">Loading...</strong></p>
+                        <p>ELO: <strong id="myEloDisplay">0</strong></p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="leaderboardPage" class="page">
+                <h2>Global Top 3</h2>
+                <div id="leaderboardContainer">
+                    <p>Loading leaderboard...</p>
+                </div>
+            </div>
+
+            <div id="battlePage" class="page">
+                <h2>Ranked Battle Arena</h2>
+                <div class="arena-container">
+                    <div id="matchHeader"></div>
+                    <div class="arena">
+                        <div class="video-box"><video id="localVideo" autoplay playsinline muted></video></div>
+                        <div class="video-box"><video id="remoteVideo" autoplay playsinline></video></div>
+                    </div>
+                    <div id="matchOverlay" class="match-overlay">
+                        <div id="voteBox" class="vote-box">
+                            <h3 style="font-size: 2rem; margin-bottom: 20px;">Who had the better tricks?</h3>
+                            <button class="vote-btn" id="voteMeBtn">I Won</button>
+                            <button class="vote-btn" id="voteThemBtn">Opponent Won</button>
+                        </div>
+                        <div id="resultText" style="margin-top: 20px; font-size: 1.5rem; color: var(--primary);"></div>
+                    </div>
+                </div>
+                <button id="battleBtn" style="margin-top:20px; padding: 15px 30px; cursor:pointer; background: var(--primary); border:none; border-radius:10px; font-weight:bold;">Find Match</button>
+            </div>
+
+            <div id="ranksPage" class="page">
+                <h2>Competitive Ranks</h2>
+                <ol><li>Bronze (0 - 500)</li><li>Silver (500 - 1000)</li><li>Gold (1000 - 1500)</li><li>Emerald (1500 - 2000)</li><li>Faded (2000+)</li></ol>
+            </div>
+            <div id="rulesPage" class="page">
+                <h2>Arena Rules (18+)</h2>
+                <p>1. Age Verification: 18+ only.<br>2. Honesty: Vote accurately on who won to maintain ecosystem integrity.</p>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, get, onValue, remove, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCeH6T8UgAHU1ZlUq1ChzZ6neQN3FzzbM4",
+            authDomain: "velixvapebattle.firebaseapp.com",
+            projectId: "velixvapebattle",
+            storageBucket: "velixvapebattle.firebasestorage.app",
+            messagingSenderId: "557579351566",
+            appId: "1:557579351566:web:fb0b0725e29271ad0cae5f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+        const peer = new Peer();
+
+        let currentUser = null;
+        let myElo = 0;
+        let dataConnection = null;
+        let myVote = null;
+        let theirVote = null;
+        let activeCall = null;
+
+        // UI Routing & Auth Toggles
+        window.toggleAuth = (type) => {
+            document.getElementById('loginBox').style.display = type === 'login' ? 'block' : 'none';
+            document.getElementById('signupBox').style.display = type === 'signup' ? 'block' : 'none';
+        };
+
+        window.showPage = (id) => {
+            document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+            document.getElementById(id).style.display = 'block';
+            if(id === 'leaderboardPage') loadLeaderboard();
+        };
+
+        // ==========================================
+        // AUTHENTICATION LOGIC
+        // ==========================================
+        
+        // Listen for Login State Changes
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('authContainer').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'flex';
+                loadUserData(user.uid);
+            } else {
+                currentUser = null;
+                document.getElementById('authContainer').style.display = 'flex';
+                document.getElementById('appContainer').style.display = 'none';
+            }
+        });
+
+        // Sign Up
+        document.getElementById('signupBtn').onclick = () => {
+            const email = document.getElementById('signupEmail').value;
+            const pass = document.getElementById('signupPass').value;
+            const username = document.getElementById('signupUsername').value;
+            const pfpUrl = document.getElementById('signupPfp').value || "https://i.imgur.com/6Xy1Dq4.png"; // Default image
+
+            if(!username) return document.getElementById('signupError').innerText = "Username required.";
+
+            createUserWithEmailAndPassword(auth, email, pass)
+                .then((userCredential) => {
+                    // Create user profile in Database
+                    set(ref(db, 'users/' + userCredential.user.uid), {
+                        username: username,
+                        pfp: pfpUrl,
+                        elo: 0 // Everyone starts at 0 ELO
+                    });
+                })
+                .catch(err => document.getElementById('signupError').innerText = err.message);
+        };
+
+        // Log In
+        document.getElementById('loginBtn').onclick = () => {
+            const email = document.getElementById('loginEmail').value;
+            const pass = document.getElementById('loginPass').value;
+            signInWithEmailAndPassword(auth, email, pass)
+                .catch(err => document.getElementById('loginError').innerText = err.message);
+        };
+
+        // Log Out
+        document.getElementById('logoutBtn').onclick = () => signOut(auth);
+
+        // ==========================================
+        // DATABASE READ/WRITE (DASHBOARD & LEADERBOARD)
+        // ==========================================
+
+        function loadUserData(uid) {
+            get(ref(db, 'users/' + uid)).then((snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    myElo = data.elo || 0;
+                    document.getElementById('myUsername').innerText = data.username;
+                    document.getElementById('myPfp').style.backgroundImage = `url('${data.pfp}')`;
+                    updateUIStats();
+                }
+            });
+        }
+
+        function loadLeaderboard() {
+            const lbContainer = document.getElementById('leaderboardContainer');
+            lbContainer.innerHTML = '<p>Loading top vapers...</p>';
+
+            // Query top 3 users by ELO
+            const topUsersQuery = query(ref(db, 'users'), orderByChild('elo'), limitToLast(3));
+            
+            get(topUsersQuery).then((snapshot) => {
+                lbContainer.innerHTML = '';
+                if(snapshot.exists()){
+                    let usersArray = [];
+                    snapshot.forEach((child) => { usersArray.push(child.val()); });
+                    
+                    // limitToLast returns lowest to highest, so we reverse it
+                    usersArray.reverse(); 
+
+                    usersArray.forEach((u, index) => {
+                        lbContainer.innerHTML += `
+                            <div class="lb-card">
+                                <div class="lb-rank">#${index + 1}</div>
+                                <div class="pfp" style="width:50px; height:50px; background-image:url('${u.pfp}')"></div>
+                                <div style="flex:1;">
+                                    <h3 style="margin:0;">${u.username}</h3>
+                                    <p style="margin:5px 0 0 0; color:#aaa;">ELO: <strong style="color:white;">${u.elo}</strong></p>
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    lbContainer.innerHTML = '<p>No users found yet.</p>';
+                }
+            });
+        }
+
+        // ==========================================
+        // MATCHMAKING & WEBRTC (Unchanged mostly)
+        // ==========================================
+
+        let myStream;
+        navigator.mediaDevices.getUserMedia({ 
+            audio: true, video: { width: { ideal: 1280 }, height: { ideal: 720 } } 
+        }).then(s => {
+            myStream = s;
+            document.getElementById('localVideo').srcObject = s;
+        }).catch(err => {
+            navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(s => {
+                myStream = s; document.getElementById('localVideo').srcObject = s;
+            });
+        });
+
+        peer.on('call', (call) => {
+            activeCall = call;
+            call.answer(myStream);
+            call.on('stream', s => {
+                document.getElementById('remoteVideo').srcObject = s;
+                startMatchSequence();
+            });
+        });
+
+        peer.on('connection', (conn) => {
+            dataConnection = conn;
+            setupDataListener(dataConnection);
+        });
+
+        document.getElementById('battleBtn').onclick = () => {
+            document.getElementById('battleBtn').innerText = "Searching...";
+            const queueRef = ref(db, 'queue');
+            
+            onValue(queueRef, (snapshot) => {
+                const data = snapshot.val();
+                if (data && data.waitingId && data.waitingId !== peer.id) {
+                    document.getElementById('battleBtn').innerText = "Match Found!";
+                    activeCall = peer.call(data.waitingId, myStream);
+                    activeCall.on('stream', s => { document.getElementById('remoteVideo').srcObject = s; startMatchSequence(); });
+                    dataConnection = peer.connect(data.waitingId);
+                    setupDataListener(dataConnection);
+                    remove(queueRef); 
+                } else {
+                    set(queueRef, { waitingId: peer.id });
+                }
+            }, { onlyOnce: true });
+        };
+
+        function setupDataListener(conn) {
+            conn.on('data', (data) => {
+                if (data.type === 'VOTE') { theirVote = data.choice; resolveMatch(); }
+            });
+        }
+
+        function startMatchSequence() {
+            myVote = null; theirVote = null;
+            const matchHeader = document.getElementById('matchHeader');
+            document.getElementById('matchOverlay').style.display = 'none';
+            document.getElementById('resultText').innerText = '';
+            matchHeader.style.display = 'block';
+
+            let preCount = 3;
+            matchHeader.innerText = preCount; matchHeader.style.color = "#ffeb3b";
+            const preTimer = setInterval(() => {
+                preCount--;
+                if(preCount > 0) matchHeader.innerText = preCount;
+                else if (preCount === 0) { matchHeader.innerText = "VAPE!"; matchHeader.style.color = "var(--primary)"; }
+                else { clearInterval(preTimer); startMainTimer(); }
+            }, 1000);
+        }
+
+        function startMainTimer() {
+            const matchHeader = document.getElementById('matchHeader');
+            matchHeader.style.color = "#ff3b3b";
+            let timeLeft = 20; matchHeader.innerText = timeLeft;
+
+            const matchTimer = setInterval(() => {
+                timeLeft--;
+                if(timeLeft > 0) matchHeader.innerText = timeLeft;
+                else {
+                    clearInterval(matchTimer); matchHeader.innerText = "TIME'S UP!";
+                    setTimeout(() => {
+                        document.getElementById('matchHeader').style.display = 'none';
+                        document.getElementById('matchOverlay').style.display = 'flex';
+                        document.getElementById('voteBox').style.display = 'block';
+                    }, 2000);
+                }
+            }, 1000);
+        }
+
+        document.getElementById('voteMeBtn').onclick = () => castVote('ME');
+        document.getElementById('voteThemBtn').onclick = () => castVote('THEM');
+
+        function castVote(choice) {
+            myVote = choice;
+            document.getElementById('voteBox').style.display = 'none';
+            document.getElementById('resultText').innerText = 'Waiting for opponent to vote...';
+            if (dataConnection) dataConnection.send({ type: 'VOTE', choice: choice });
+            resolveMatch();
+        }
+
+        function resolveMatch() {
+            if (!myVote || !theirVote) return;
+            const resultText = document.getElementById('resultText');
+            
+            if (myVote === 'ME' && theirVote === 'THEM') { resultText.innerText = "Match Agreed! You Won! +25 ELO"; updateElo(25); } 
+            else if (myVote === 'THEM' && theirVote === 'ME') { resultText.innerText = "Match Agreed! You Lost! -15 ELO"; updateElo(-15); } 
+            else { resultText.innerText = "Disputed Match! No ELO Awarded."; resultText.style.color = "#ff3b3b"; }
+
+            setTimeout(() => {
+                document.getElementById('matchOverlay').style.display = 'none';
+                document.getElementById('battleBtn').innerText = "Find Match";
+                if(activeCall) activeCall.close();
+                document.getElementById('remoteVideo').srcObject = null;
+            }, 4000);
+        }
+
+        function updateElo(amount) {
+            myElo += amount;
+            
+            // Save new ELO to Firebase Database permanently
+            if (currentUser) {
+                set(ref(db, 'users/' + currentUser.uid + '/elo'), myElo);
+            }
+            updateUIStats();
+        }
+
+        function updateUIStats() {
+            document.getElementById('myEloDisplay').innerText = myElo;
+            let rank = "Bronze";
+            if (myElo >= 500) rank = "Silver";
+            if (myElo >= 1000) rank = "Gold";
+            if (myElo >= 1500) rank = "Emerald";
+            if (myElo >= 2000) rank = "Faded";
+            document.getElementById('myRank').innerText = rank;
+        }
+    </script>
+</body>
+</html>
